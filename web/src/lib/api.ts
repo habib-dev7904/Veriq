@@ -1,0 +1,38 @@
+import type { Agent, DashboardData, Project, Run, RunDetailData, RunListItem, TestDetailData, TestListItem } from '../types';
+
+export class ApiError extends Error {
+  constructor(message: string, public issues?: { path: (string | number)[]; message: string }[]) {
+    super(message);
+  }
+}
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch('/api' + path, { headers: { 'Content-Type': 'application/json' }, ...init });
+  } catch {
+    throw new ApiError('Cannot reach the VERIQ API. Is the server running on port 3001?');
+  }
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(data?.error?.message ?? `Request failed (${res.status})`, data?.error?.issues);
+  return data as T;
+}
+
+const post = <T>(path: string, body?: unknown) => req<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
+
+export const api = {
+  dashboard: () => req<DashboardData>('/dashboard'),
+  projects: () => req<Project[]>('/projects'),
+  createProject: (name: string) => post<Project>('/projects', { name }),
+  agents: () => req<Agent[]>('/agents'),
+  createAgent: (body: unknown) => post<Agent>('/agents', body),
+  deleteAgent: (id: string) => req<void>(`/agents/${id}`, { method: 'DELETE' }),
+  tests: () => req<TestListItem[]>('/tests'),
+  test: (id: string) => req<TestDetailData>(`/tests/${id}`),
+  createTest: (body: unknown) => post<{ id: string }>('/tests', body),
+  deleteTest: (id: string) => req<void>(`/tests/${id}`, { method: 'DELETE' }),
+  runTest: (id: string) => post<Run>(`/tests/${id}/run`),
+  runs: () => req<RunListItem[]>('/runs?limit=100'),
+  run: (id: string) => req<RunDetailData>(`/runs/${id}`),
+};
