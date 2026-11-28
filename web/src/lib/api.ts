@@ -5,13 +5,14 @@ export class ApiError extends Error {
     super(message);
   }
 }
+const API_BASE = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch('/api' + path, { headers: { 'Content-Type': 'application/json' }, ...init });
+   res = await fetch(API_BASE + path, { headers: { 'Content-Type': 'application/json' }, ...init });
   } catch {
-    throw new ApiError('Cannot reach the VERIQ API. Is the server running on port 3001?');
+   throw new ApiError('Cannot reach the VERIQ API. Check your API server connection.');
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
